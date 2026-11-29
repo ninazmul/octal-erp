@@ -2,7 +2,6 @@
 
 import { connectToDatabase } from "@/lib/database";
 import Account from "@/lib/database/models/account.model";
-import Admin from "@/lib/database/models/admin.model";
 import Ledger from "@/lib/database/models/ledger.model";
 import {
   requirePermission,
@@ -17,9 +16,8 @@ export async function getAccounts() {
   await connectToDatabase();
 
   if (actor.role === "pro") {
-    if (!actor.assignedCashDrawerId) return [];
-    const assignedDrawer = await Account.findOne({ _id: actor.assignedCashDrawerId, type: "Cash", isActive: true }).lean();
-    return assignedDrawer ? JSON.parse(JSON.stringify([assignedDrawer])) : [];
+    const defaultAccount = await Account.findOne({ isDefault: true, isActive: true }).lean();
+    return defaultAccount ? JSON.parse(JSON.stringify([defaultAccount])) : [];
   }
 
   // If no account exists yet, bootstrap the default Main Cash Box
@@ -98,10 +96,6 @@ export async function updateAccount(
   await connectToDatabase();
   const account = await Account.findById(accountId);
   if (!account) throw new Error("Account not found.");
-  if (data.type !== undefined && data.type !== "Cash" && await Admin.exists({ assignedCashDrawerId: account._id, role: "pro" })) {
-    throw new Error("Reassign PRO access before changing an assigned cash drawer to another account type.");
-  }
-
   if (data.isDefault) await Account.updateMany({ _id: { $ne: account._id } }, { $set: { isDefault: false } });
   if (data.accountName !== undefined) account.accountName = data.accountName.trim();
   if (data.accountNumber !== undefined) account.accountNumber = data.accountNumber.trim();
@@ -128,9 +122,6 @@ export async function deactivateAccount(accountId: string) {
   await connectToDatabase();
   const account = await Account.findById(accountId);
   if (!account) throw new Error("Account not found.");
-  if (await Admin.exists({ assignedCashDrawerId: account._id, role: "pro" })) {
-    throw new Error("Reassign PRO access before deactivating this cash drawer.");
-  }
   if (account.isDefault) throw new Error("Set another account as default before removing this account.");
   if (account.currentBalance !== 0) throw new Error("An account with a non-zero balance cannot be removed.");
   const hasLedgerEntries = await Ledger.exists({ account: account._id });
@@ -160,14 +151,16 @@ export async function getLedgerEntries(params?: {
 
   const query: Record<string, unknown> = {};
   if (actor.role === "pro") {
-    const assignedDrawerId = actor.assignedCashDrawerId;
-    if (!assignedDrawerId || (params?.accountId && params.accountId !== assignedDrawerId)) return [];
-    query.account = assignedDrawerId;
+    const defaultAccount = await Account.findOne({ isDefault: true, isActive: true }).select("_id").lean();
+    if (!defaultAccount) return [];
+    const defaultAccountId = String(defaultAccount._id);
+    if (params?.accountId && params.accountId !== defaultAccountId) return [];
+    query.account = defaultAccount._id;
     if (params?.sourceModule && !["payments", "expenses"].includes(params.sourceModule)) return [];
     if (params?.sourceModule) {
       query.sourceModule = params.sourceModule;
     } else {
-      const paymentReceipts = await Ledger.distinct("sourceReferenceId", { account: assignedDrawerId, sourceModule: "payments" });
+      const paymentReceipts = await Ledger.distinct("sourceReferenceId", { account: defaultAccount._id, sourceModule: "payments" });
       query.$or = [
         { sourceModule: { $in: ["payments", "expenses"] } },
         { sourceModule: "adjustment", sourceReferenceId: { $in: paymentReceipts } },

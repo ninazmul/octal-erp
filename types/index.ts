@@ -64,7 +64,6 @@ export interface IAdminUser {
   name?: string;
   role: AdminRole;
   employeeId?: string;
-  assignedCashDrawerId?: string;
   permissions?: Partial<ModulePermissions>;
   granularPermissions?: GranularPermissions;
   isActive: boolean;

@@ -33,24 +33,29 @@ export async function getFinancialDashboardStats(): Promise<OctalFinancialDashbo
   await connectToDatabase();
 
   if (profile.role === "pro") {
-    const assignedDrawer = profile.assignedCashDrawerId
-      ? await Account.findOne({ _id: profile.assignedCashDrawerId, type: "Cash", isActive: true }).select("openingBalance currentBalance").lean()
+    const canReadStudents = profile.permissions?.students !== "none";
+    const canReadPayments = profile.permissions?.payments !== "none";
+    const canReadExpenses = profile.permissions?.expenses !== "none";
+    const canReadFinance = profile.permissions?.finance !== "none";
+    const canReadAcademic = profile.permissions?.academic !== "none";
+    const defaultAccount = canReadFinance
+      ? await Account.findOne({ isDefault: true, isActive: true }).select("openingBalance currentBalance").lean()
       : null;
     const [paymentIncome, expenseOutflow, activeStudentsCount, activeBatchesCount] = await Promise.all([
-      assignedDrawer ? Ledger.aggregate([
-        { $match: { account: assignedDrawer._id, sourceModule: "payments", type: "CREDIT" } },
+      canReadPayments && defaultAccount ? Ledger.aggregate([
+        { $match: { account: defaultAccount._id, sourceModule: "payments", type: "CREDIT" } },
         { $group: { _id: null, total: { $sum: "$amount" } } },
       ]) : Promise.resolve([]),
-      assignedDrawer ? Ledger.aggregate([
-        { $match: { account: assignedDrawer._id, sourceModule: "expenses", type: "DEBIT" } },
+      canReadExpenses && defaultAccount ? Ledger.aggregate([
+        { $match: { account: defaultAccount._id, sourceModule: "expenses", type: "DEBIT" } },
         { $group: { _id: null, total: { $sum: "$amount" } } },
       ]) : Promise.resolve([]),
-      Student.countDocuments({ status: "Active" }),
-      Batch.countDocuments({ status: { $in: ["Ongoing", "Upcoming"] } }),
+      canReadStudents ? Student.countDocuments({ status: "Active" }) : Promise.resolve(0),
+      canReadAcademic ? Batch.countDocuments({ status: { $in: ["Ongoing", "Upcoming"] } }) : Promise.resolve(0),
     ]);
     return {
-      openingBalance: assignedDrawer?.openingBalance || 0,
-      closingCashBalance: assignedDrawer?.currentBalance || 0,
+      openingBalance: canReadFinance ? defaultAccount?.openingBalance || 0 : 0,
+      closingCashBalance: canReadFinance ? defaultAccount?.currentBalance || 0 : 0,
       totalStudentCollections: paymentIncome[0]?.total || 0,
       totalStudentDues: 0,
       instructorCommissionsEarned: 0,
@@ -63,7 +68,7 @@ export async function getFinancialDashboardStats(): Promise<OctalFinancialDashbo
       unpaidExpenseObligations: 0,
       actualPayouts: 0,
       totalOutstandingLiabilities: 0,
-      estimatedReserveAfterCommitments: assignedDrawer?.currentBalance || 0,
+      estimatedReserveAfterCommitments: canReadFinance ? defaultAccount?.currentBalance || 0 : 0,
       activeStudentsCount,
       activeBatchesCount,
       totalEmployeesCount: 0,

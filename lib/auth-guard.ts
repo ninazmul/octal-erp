@@ -107,7 +107,6 @@ export async function getCurrentAdminProfile(): Promise<IAdminUser | null> {
       name: adminDoc.name || "",
       role: adminDoc.role as AdminRole,
       employeeId: linkedEmployee ? String(linkedEmployee._id) : adminDoc.employeeId,
-      assignedCashDrawerId: adminDoc.assignedCashDrawerId ? String(adminDoc.assignedCashDrawerId) : undefined,
       permissions: effective,
       granularPermissions: effectiveGranular,
       isActive: adminDoc.isActive,

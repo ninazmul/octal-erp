@@ -119,10 +119,10 @@ export default function AccountManagement({
         <div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2.5">
             <Building className="w-6 h-6 text-indigo-600 dark:text-indigo-400" />
-            {isPro ? "Assigned Cash Drawer & Journal" : "Cash & Bank Accounts Ledger"}
+            {isPro ? "Default Deposit Account & Journal" : "Cash & Bank Accounts Ledger"}
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            {isPro ? "Your assigned cash drawer, student payment income, and recorded expenses." : "Real-time cash drawers, bank balances, MFS merchant accounts, and verified double-entry transactions."}
+            {isPro ? "The system default deposit account, student payment income, and recorded expenses." : "Real-time cash drawers, bank balances, MFS merchant accounts, and verified double-entry transactions."}
           </p>
         </div>
 
@@ -148,7 +148,7 @@ export default function AccountManagement({
         </div>
       </div>
 
-      {isPro && accounts.length === 0 && <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-300">No active cash drawer is assigned to your account. Ask a Super Admin to assign one.</div>}
+      {isPro && accounts.length === 0 && <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-300">No active system default deposit account is configured. Ask a Super Admin to set one.</div>}
 
       {/* Accounts Grid */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -219,11 +219,11 @@ export default function AccountManagement({
               Double-Entry Financial Journal
             </h2>
             <p className="text-xs text-slate-400">
-              {isPro ? "Auditable credit/debit transactions for student payment income and expenses recorded in your assigned cash drawer." : "Auditable credit/debit transaction trail linked to verified receipts, salary disbursements, and expenses."}
+              {isPro ? "Auditable credit/debit transactions for student payment income and expenses recorded in the system default deposit account." : "Auditable credit/debit transaction trail linked to verified receipts, salary disbursements, and expenses."}
             </p>
           </div>
           <Badge variant="outline" className="text-xs font-mono">
-            {isPro ? "Assigned Drawer Balance" : "Total Liquid Cash"}: ৳{totalCashBalance.toLocaleString()}
+            {isPro ? "Default Account Balance" : "Total Liquid Cash"}: ৳{totalCashBalance.toLocaleString()}
           </Badge>
         </div>
 

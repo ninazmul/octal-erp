@@ -33,11 +33,10 @@ async function getNextLedgerEntryNo(): Promise<string> {
   return `LED-${formatSL(counter.seq, 6)}`;
 }
 
-async function getProCashDrawer(actor: { role: string; assignedCashDrawerId?: string }) {
+async function getProDefaultAccount(actor: { role: string }) {
   if (actor.role !== "pro") return null;
-  if (!actor.assignedCashDrawerId) throw new Error("No cash drawer is assigned to your account. Ask a Super Admin to assign one.");
-  const account = await Account.findOne({ _id: actor.assignedCashDrawerId, type: "Cash", isActive: true });
-  if (!account) throw new Error("Your assigned cash drawer is unavailable. Ask a Super Admin to review the assignment.");
+  const account = await Account.findOne({ isDefault: true, isActive: true });
+  if (!account) throw new Error("No active system default deposit account is configured. Ask a Super Admin to set one.");
   return account;
 }
 
@@ -199,7 +198,7 @@ export async function recordPayment(data: {
   }
 
   const paymentStatus = data.status || "confirmed";
-  const proCashDrawer = paymentStatus === "confirmed" ? await getProCashDrawer(actor) : null;
+  const proCashDrawer = paymentStatus === "confirmed" ? await getProDefaultAccount(actor) : null;
   const receiptNo = await getNextReceiptNo();
   const paymentDate = data.paymentDate ? new Date(data.paymentDate) : new Date();
 
@@ -293,7 +292,7 @@ export async function recordPayment(data: {
 export async function verifyPayment(paymentId: string) {
   const actor = await requirePermission("payments", "write");
   await connectToDatabase();
-  const proCashDrawer = await getProCashDrawer(actor);
+  const proCashDrawer = await getProDefaultAccount(actor);
 
   const payment = await Payment.findById(paymentId)
     .populate("enrollment")
@@ -392,8 +391,9 @@ export async function reversePayment(paymentId: string, reason: string) {
   const originalEntry = previousStatus === "confirmed"
     ? await Ledger.findOne({ sourceModule: "payments", sourceReferenceId: payment.receiptNo, type: "CREDIT" })
     : null;
-  if (actor.role === "pro" && previousStatus === "confirmed" && (!originalEntry || String(originalEntry.account) !== actor.assignedCashDrawerId)) {
-    throw new Error("You can only reverse student payments recorded in your assigned cash drawer.");
+  const proDefaultAccount = actor.role === "pro" ? await getProDefaultAccount(actor) : null;
+  if (actor.role === "pro" && previousStatus === "confirmed" && (!originalEntry || String(originalEntry.account) !== String(proDefaultAccount?._id))) {
+    throw new Error("You can only reverse student payments recorded in the system default deposit account.");
   }
   payment.status = "reversed";
   payment.notes = `${payment.notes || ""} [Reversed by ${actor.email} on ${new Date().toISOString()}: ${reason}]`.trim();
@@ -426,7 +426,7 @@ export async function reversePayment(paymentId: string, reason: string) {
     const defaultAccount = originalEntry
       ? await Account.findById(originalEntry.account)
       : actor.role === "pro"
-        ? await getProCashDrawer(actor)
+        ? proDefaultAccount
         : (await Account.findOne({ isDefault: true, isActive: true })) || (await Account.findOne({ isActive: true }));
 
     if (defaultAccount) {

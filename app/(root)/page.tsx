@@ -30,6 +30,7 @@ export default async function DashboardPage() {
         role={profile.role}
         userName={profile.name || profile.email}
         permissions={resolveEffectivePermissions(profile.role, profile.permissions)}
+        granularPermissions={profile.granularPermissions || {}}
       />
     </div>
   );

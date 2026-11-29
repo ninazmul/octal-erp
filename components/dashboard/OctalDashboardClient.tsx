@@ -1,6 +1,6 @@
 "use client";
 
-import { OctalFinancialDashboardStats, InstructorDashboardStats, AdminRole, AppModule, ModulePermissions } from "@/types";
+import { OctalFinancialDashboardStats, InstructorDashboardStats, AdminRole, AppModule, ModulePermissions, GranularPermissions } from "@/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -30,6 +30,7 @@ interface DashboardClientProps {
   role: AdminRole;
   userName: string;
   permissions: ModulePermissions;
+  granularPermissions: GranularPermissions;
 }
 
 const MODULE_LINKS: Array<{
@@ -46,7 +47,7 @@ const MODULE_LINKS: Array<{
   { module: "staff", label: "Staff directory", description: "View staff profiles and assignments.", href: "/staff", icon: GraduationCap },
   { module: "payroll", label: "Payroll", description: "Review salary obligations and payroll activity.", href: "/payroll", icon: Wallet },
   { module: "expenses", label: "Expenses", description: "Review operational costs and approvals.", href: "/expenses", icon: CreditCard },
-  { module: "finance", label: "Cash drawer & journal", description: "Review accessible cash balances and double-entry transactions.", href: "/finance/accounts", icon: Building },
+  { module: "finance", label: "Default deposit account & journal", description: "Review the system default deposit account and its double-entry transactions.", href: "/finance/accounts", icon: Building },
   { module: "reports", label: "Reports", description: "Open reports available to your account.", href: "/reports", icon: FileBarChart2 },
   { module: "admins", label: "User access", description: "Review administrator accounts and access.", href: "/admins", icon: ShieldCheck },
   { module: "activity_logs", label: "Activity logs", description: "Review recorded system activity.", href: "/activity-logs", icon: ClipboardList },
@@ -59,6 +60,7 @@ export default function OctalDashboardClient({
   role,
   userName,
   permissions,
+  granularPermissions,
 }: DashboardClientProps) {
   const isInstructor = role === "instructor";
 
@@ -334,8 +336,13 @@ export default function OctalDashboardClient({
 
   if (role === "pro" && stats) {
     const workAreas = MODULE_LINKS.filter(({ module }) =>
-      ["students", "payments", "commissions", "expenses", "finance"].includes(module),
+      permissions[module] !== "none" && !["admins", "activity_logs", "settings"].includes(module),
     );
+    const summaryCards: Array<{ label: string; value: string; note: string; icon: typeof Users; color: string }> = [];
+    if (permissions.students !== "none") summaryCards.push({ label: "Active students", value: stats.activeStudentsCount.toLocaleString(), note: "Currently enrolled", icon: Users, color: "text-indigo-600 dark:text-indigo-400" });
+    if (permissions.payments !== "none" && permissions.finance !== "none") summaryCards.push({ label: "Student collections", value: `৳${stats.totalStudentCollections.toLocaleString()}`, note: "Confirmed payments in the system default account", icon: Receipt, color: "text-emerald-600 dark:text-emerald-400" });
+    if (permissions.expenses !== "none" && permissions.finance !== "none") summaryCards.push({ label: "Recorded expenses", value: `৳${stats.totalOtherExpenses.toLocaleString()}`, note: "Expenses paid from the default account", icon: AlertTriangle, color: "text-amber-600 dark:text-amber-400" });
+    if (permissions.finance !== "none") summaryCards.push({ label: "Default account", value: `৳${stats.closingCashBalance.toLocaleString()}`, note: "Current balance", icon: Building, color: "text-sky-600 dark:text-sky-400" });
     return (
       <div className="space-y-6">
         <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-sky-700 via-indigo-700 to-violet-800 p-6 sm:p-9 text-white shadow-lg">
@@ -345,38 +352,33 @@ export default function OctalDashboardClient({
               <Badge className="mb-3 border border-white/20 bg-white/10 text-white hover:bg-white/10">PRO · Admissions & Accounts</Badge>
               <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">Welcome, {userName}</h1>
               <p className="mt-2 max-w-xl text-sm text-sky-100">
-                Your daily workspace for student admissions, collections, expenses, and your assigned cash drawer.
+                Your daily workspace for permitted student, collection, expense, and default account tasks.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Link href="/students/new"><Button className="rounded-xl bg-white text-indigo-800 hover:bg-sky-50 font-semibold"><UserPlus className="mr-2 h-4 w-4" />New admission</Button></Link>
-              <Link href="/payments"><Button variant="outline" className="rounded-xl border-white/30 bg-white/10 text-white hover:bg-white/20"><Receipt className="mr-2 h-4 w-4" />Record payment</Button></Link>
-              <Link href="/finance/accounts"><Button variant="outline" className="rounded-xl border-white/30 bg-white/10 text-white hover:bg-white/20"><Building className="mr-2 h-4 w-4" />Accounts</Button></Link>
+              {permissions.students !== "none" && granularPermissions.student_admit && <Link href="/students/new"><Button className="rounded-xl bg-white text-indigo-800 hover:bg-sky-50 font-semibold"><UserPlus className="mr-2 h-4 w-4" />New admission</Button></Link>}
+              {permissions.payments !== "none" && granularPermissions.payment_record && <Link href="/payments"><Button variant="outline" className="rounded-xl border-white/30 bg-white/10 text-white hover:bg-white/20"><Receipt className="mr-2 h-4 w-4" />Record payment</Button></Link>}
+              {permissions.finance !== "none" && <Link href="/finance/accounts"><Button variant="outline" className="rounded-xl border-white/30 bg-white/10 text-white hover:bg-white/20"><Building className="mr-2 h-4 w-4" />Default account</Button></Link>}
             </div>
           </div>
         </section>
 
-        <section className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
-          {[
-            { label: "Active students", value: stats.activeStudentsCount.toLocaleString(), note: "Currently enrolled", icon: Users, color: "text-indigo-600 dark:text-indigo-400" },
-            { label: "Student collections", value: `৳${stats.totalStudentCollections.toLocaleString()}`, note: "Confirmed payments", icon: Receipt, color: "text-emerald-600 dark:text-emerald-400" },
-            { label: "Drawer expenses", value: `৳${stats.totalOtherExpenses.toLocaleString()}`, note: "Expenses paid from your drawer", icon: AlertTriangle, color: "text-amber-600 dark:text-amber-400" },
-            { label: "Assigned drawer", value: `৳${stats.closingCashBalance.toLocaleString()}`, note: "Current cash balance", icon: Building, color: "text-sky-600 dark:text-sky-400" },
-          ].map(({ label, value, note, icon: Icon, color }) => (
+        {summaryCards.length > 0 && <section className={`grid grid-cols-1 sm:grid-cols-2 ${summaryCards.length > 2 ? "xl:grid-cols-4" : "xl:grid-cols-2"} gap-3 sm:gap-4`}>
+          {summaryCards.map(({ label, value, note, icon: Icon, color }) => (
             <div key={label} className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-sm">
               <div className="flex items-center justify-between gap-2"><span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-400">{label}</span><Icon className={`h-4 w-4 ${color}`} /></div>
               <p className={`mt-3 text-xl sm:text-2xl font-extrabold tracking-tight ${color}`}>{value}</p>
               <p className="mt-1 text-[10px] sm:text-xs text-slate-500 dark:text-slate-400">{note}</p>
             </div>
           ))}
-        </section>
+        </section>}
 
         <section className="space-y-3">
           <div>
             <h2 className="text-lg font-bold text-slate-900 dark:text-white">Operations</h2>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Admissions and finance tools assigned to the PRO role.</p>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+          {workAreas.length > 0 ? <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
             {workAreas.map(({ module, label, description, href, icon: Icon }) => (
               <Link key={module} href={href} className="group flex items-center gap-3 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm transition hover:border-indigo-300 dark:hover:border-indigo-800 hover:shadow-md">
                 <span className="rounded-xl bg-indigo-50 dark:bg-indigo-950/60 p-3 text-indigo-600 dark:text-indigo-400"><Icon className="h-4 w-4" /></span>
@@ -384,7 +386,7 @@ export default function OctalDashboardClient({
                 <ArrowRight className="h-4 w-4 shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-indigo-500" />
               </Link>
             ))}
-          </div>
+          </div> : <div className="rounded-2xl border border-dashed border-slate-300 bg-white/70 p-8 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900/60">No modules are currently assigned to your account.</div>}
         </section>
       </div>
     );

@@ -62,7 +62,6 @@ import {
   AppModule,
   GranularPermissionKey,
   IAdminUser,
-  IAccount,
   ModulePermissions,
   PermissionLevel,
 } from "@/types";
@@ -110,9 +109,9 @@ const ROLE_OPTIONS: RoleDetail[] = [
     label: "PRO", value: "pro", badge: "PRO",
     color: "text-sky-600 dark:text-sky-400", border: "border-sky-500/30", bgLight: "bg-sky-500/10",
     summary: "Admissions & accounts",
-    desc: "Manage student admissions, collections, and expenses with access limited to an assigned cash drawer.",
-    canDo: ["Register students and manage student payment collections", "Record expenses and view the assigned cash drawer journal"],
-    cannotDo: ["No access to Staff & Payroll or Reports & Analytics", "Cannot manage accounts or see other cash drawers"],
+    desc: "Manage student admissions, collections, and expenses using the system default deposit account.",
+    canDo: ["Register students and manage student payment collections", "Record expenses and view the default deposit account journal"],
+    cannotDo: ["No access to Staff & Payroll or Reports & Analytics", "Cannot manage accounts or view other deposit accounts"],
   },
   {
     label: "Custom Access", value: "custom", badge: "Custom",
@@ -242,9 +241,6 @@ function AddAdminFormFields({
   newGranularPerms,
   setNewGranularPerms,
   isSuperAdmin,
-  cashDrawers,
-  cashDrawerId,
-  setCashDrawerId,
 }: {
   newEmail: string;
   setNewEmail: (v: string) => void;
@@ -259,9 +255,6 @@ function AddAdminFormFields({
     React.SetStateAction<Record<GranularPermissionKey, boolean>>
   >;
   isSuperAdmin: boolean;
-  cashDrawers: IAccount[];
-  cashDrawerId: string;
-  setCashDrawerId: (id: string) => void;
 }) {
   return (
     <>
@@ -321,15 +314,6 @@ function AddAdminFormFields({
           </SelectContent>
         </Select>
       </div>
-
-      {newRole === "pro" && <div>
-        <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1.5">Assigned Cash Drawer *</label>
-        <select required value={cashDrawerId} onChange={(event) => setCashDrawerId(event.target.value)} className="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
-          <option value="">Select a cash drawer</option>
-          {cashDrawers.map((drawer) => <option key={drawer._id} value={drawer._id}>{drawer.accountName}</option>)}
-        </select>
-        {cashDrawers.length === 0 && <p className="mt-1 text-[11px] text-rose-600">Create an active cash drawer before assigning a PRO account.</p>}
-      </div>}
 
       {/* Role Capability Summary */}
       {(() => {
@@ -442,10 +426,8 @@ function AddAdminFormFields({
 
 export default function AdminsClient({
   initialAdmins,
-  cashDrawers,
 }: {
   initialAdmins: IAdminUser[];
-  cashDrawers: IAccount[];
 }) {
   const {
     admin: currentLoggedInAdmin,
@@ -465,7 +447,6 @@ export default function AdminsClient({
   const [newEmail, setNewEmail] = useState("");
   const [newName, setNewName] = useState("");
   const [newRole, setNewRole] = useState<AdminRole>("custom");
-  const [newCashDrawerId, setNewCashDrawerId] = useState("");
   const [customPerms, setCustomPerms] = useState<ModulePermissions>({
     ...DEFAULT_ROLE_PERMISSIONS.custom,
   });
@@ -478,7 +459,6 @@ export default function AdminsClient({
   // Form states for Edit Admin
   const [editName, setEditName] = useState("");
   const [editRole, setEditRole] = useState<AdminRole>("admin");
-  const [editCashDrawerId, setEditCashDrawerId] = useState("");
   const [editPerms, setEditPerms] = useState<ModulePermissions>({
     ...DEFAULT_ROLE_PERMISSIONS.custom,
   });
@@ -523,7 +503,6 @@ export default function AdminsClient({
         email: newEmail.trim(),
         name: newName.trim(),
         role: newRole,
-        assignedCashDrawerId: newRole === "pro" ? newCashDrawerId : undefined,
         permissions: newRole === "custom" ? customPerms : undefined,
         granularPermissions:
           newRole === "custom" ? newGranularPerms : undefined,
@@ -532,7 +511,6 @@ export default function AdminsClient({
       setNewEmail("");
       setNewName("");
       setNewRole("custom");
-      setNewCashDrawerId("");
       setCustomPerms({ ...DEFAULT_ROLE_PERMISSIONS.custom });
       setNewGranularPerms({ ...DEFAULT_GRANULAR_PERMISSIONS.custom });
       setIsAddOpen(false);
@@ -553,7 +531,6 @@ export default function AdminsClient({
       ? admin.role
       : "custom";
     setEditRole(visibleRole);
-    setEditCashDrawerId(admin.assignedCashDrawerId || "");
     setEditPerms({
       ...DEFAULT_ROLE_PERMISSIONS[visibleRole],
       ...(admin.permissions || {}),
@@ -572,7 +549,6 @@ export default function AdminsClient({
       await updateAdminRoleAndPermissions(editingAdmin._id, {
         name: editName.trim(),
         role: editRole,
-        assignedCashDrawerId: editRole === "pro" ? editCashDrawerId : undefined,
         permissions: editRole === "custom" ? editPerms : undefined,
         granularPermissions:
           editRole === "custom" ? editGranularPerms : undefined,
@@ -705,9 +681,6 @@ export default function AdminsClient({
                       newGranularPerms={newGranularPerms}
                       setNewGranularPerms={setNewGranularPerms}
                       isSuperAdmin={isSuperAdmin}
-                      cashDrawers={cashDrawers}
-                      cashDrawerId={newCashDrawerId}
-                      setCashDrawerId={setNewCashDrawerId}
                     />
                   </div>
                     <div className="px-4 sm:px-5 py-3 sm:py-4 border-t border-slate-100 dark:border-slate-800 shrink-0 bg-white dark:bg-slate-900 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
@@ -759,9 +732,6 @@ export default function AdminsClient({
                         newGranularPerms={newGranularPerms}
                         setNewGranularPerms={setNewGranularPerms}
                         isSuperAdmin={isSuperAdmin}
-                        cashDrawers={cashDrawers}
-                        cashDrawerId={newCashDrawerId}
-                        setCashDrawerId={setNewCashDrawerId}
                       />
                     </div>
                     <div className="px-4 sm:px-6 py-3 sm:py-4 border-t border-slate-100 dark:border-slate-800 shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
@@ -1085,7 +1055,7 @@ export default function AdminsClient({
                       </TableCell>
 
                       <TableCell className="whitespace-nowrap">
-                        <div className="flex flex-col items-start gap-1">{getRoleBadge(admin.role)}{admin.role === "pro" && <span className="text-[10px] text-slate-400">{cashDrawers.find((drawer) => drawer._id === admin.assignedCashDrawerId)?.accountName || "No drawer assigned"}</span>}</div>
+                        {getRoleBadge(admin.role)}
                       </TableCell>
 
                       <TableCell className="max-w-xs">
@@ -1228,15 +1198,6 @@ export default function AdminsClient({
                   </SelectContent>
                 </Select>
               </div>
-
-              {editRole === "pro" && <div>
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1.5">Assigned Cash Drawer *</label>
-                <select required value={editCashDrawerId} onChange={(event) => setEditCashDrawerId(event.target.value)} className="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
-                  <option value="">Select a cash drawer</option>
-                  {cashDrawers.map((drawer) => <option key={drawer._id} value={drawer._id}>{drawer.accountName}</option>)}
-                </select>
-                {cashDrawers.length === 0 && <p className="mt-1 text-[11px] text-rose-600">Create an active cash drawer before assigning a PRO account.</p>}
-              </div>}
 
               {/* Real-time Role Capability Summary in Edit Modal */}
               {(() => {

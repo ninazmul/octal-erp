@@ -140,9 +140,9 @@ export async function createExpense(data: {
   const initialStatus = data.isPaidImmediately ? "Fully Paid" : "Unpaid";
 
   const proCashDrawer = actor.role === "pro" && data.isPaidImmediately
-    ? await Account.findOne({ _id: actor.assignedCashDrawerId, type: "Cash", isActive: true })
+    ? await Account.findOne({ isDefault: true, isActive: true })
     : null;
-  if (actor.role === "pro" && data.isPaidImmediately && !proCashDrawer) throw new Error("No active assigned cash drawer is available for this expense.");
+  if (actor.role === "pro" && data.isPaidImmediately && !proCashDrawer) throw new Error("No active system default deposit account is configured for this expense.");
   const accountId = proCashDrawer ? String(proCashDrawer._id) : data.accountId;
 
   const paymentHistory = data.isPaidImmediately
@@ -352,9 +352,9 @@ export async function payExpense(data: {
 
   const paymentDate = new Date();
   const proCashDrawer = actor.role === "pro"
-    ? await Account.findOne({ _id: actor.assignedCashDrawerId, type: "Cash", isActive: true })
+    ? await Account.findOne({ isDefault: true, isActive: true })
     : null;
-  if (actor.role === "pro" && !proCashDrawer) throw new Error("No active assigned cash drawer is available for this expense.");
+  if (actor.role === "pro" && !proCashDrawer) throw new Error("No active system default deposit account is configured for this expense.");
   const accountId = proCashDrawer ? String(proCashDrawer._id) : data.accountId;
 
   expense.paidAmount += amount;

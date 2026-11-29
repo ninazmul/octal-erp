@@ -434,10 +434,10 @@ export async function admitStudent(data: {
     throw new Error("Free batch admissions do not use discounts or payments.");
   }
   const admissionPaymentAccount = actor.role === "pro" && Number(data.initialPaymentAmount || 0) > 0
-    ? actor.assignedCashDrawerId ? await Account.findOne({ _id: actor.assignedCashDrawerId, type: "Cash", isActive: true }) : null
+    ? await Account.findOne({ isDefault: true, isActive: true })
     : null;
   if (actor.role === "pro" && Number(data.initialPaymentAmount || 0) > 0 && !admissionPaymentAccount) {
-    throw new Error("No active assigned cash drawer is available for this admission payment.");
+    throw new Error("No active system default deposit account is configured for this admission payment.");
   }
 
   const isInstructorAdmission = actor.role === "instructor";
@@ -575,7 +575,7 @@ export async function admitStudent(data: {
       ? admissionPaymentAccount
       : await Account.findOne({ isDefault: true, isActive: true }) || await Account.findOne({ isActive: true })
     : null;
-  if (initialPaymentAmount > 0 && actor.role === "pro" && !paymentAccount) throw new Error("No active assigned cash drawer is available for this admission payment.");
+  if (initialPaymentAmount > 0 && actor.role === "pro" && !paymentAccount) throw new Error("No active system default deposit account is configured for this admission payment.");
   const totalCollectedAmount = initialPaymentAmount;
   const remainingDue = Math.max(0, finalPayableAmount - initialPaymentAmount);
 
