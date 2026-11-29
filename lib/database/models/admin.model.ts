@@ -6,6 +6,7 @@ export interface IAdmin extends Document {
   name?: string;
   role: AdminRole;
   employeeId?: string;
+  assignedCashDrawerId?: string;
   permissions?: Partial<ModulePermissions>;
   granularPermissions?: Record<string, boolean>;
   isActive: boolean;
@@ -49,6 +50,7 @@ const AdminSchema: Schema = new Schema(
       type: String,
       trim: true,
     },
+    assignedCashDrawerId: { type: Schema.Types.ObjectId, ref: "Account", default: null },
     permissions: {
       type: Map,
       of: String,

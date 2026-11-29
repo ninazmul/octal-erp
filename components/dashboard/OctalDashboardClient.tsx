@@ -46,7 +46,7 @@ const MODULE_LINKS: Array<{
   { module: "staff", label: "Staff directory", description: "View staff profiles and assignments.", href: "/staff", icon: GraduationCap },
   { module: "payroll", label: "Payroll", description: "Review salary obligations and payroll activity.", href: "/payroll", icon: Wallet },
   { module: "expenses", label: "Expenses", description: "Review operational costs and approvals.", href: "/expenses", icon: CreditCard },
-  { module: "finance", label: "Accounts & ledger", description: "Manage accounts and review ledger activity.", href: "/finance/accounts", icon: Building },
+  { module: "finance", label: "Cash drawer & journal", description: "Review accessible cash balances and double-entry transactions.", href: "/finance/accounts", icon: Building },
   { module: "reports", label: "Reports", description: "Open reports available to your account.", href: "/reports", icon: FileBarChart2 },
   { module: "admins", label: "User access", description: "Review administrator accounts and access.", href: "/admins", icon: ShieldCheck },
   { module: "activity_logs", label: "Activity logs", description: "Review recorded system activity.", href: "/activity-logs", icon: ClipboardList },
@@ -334,7 +334,7 @@ export default function OctalDashboardClient({
 
   if (role === "pro" && stats) {
     const workAreas = MODULE_LINKS.filter(({ module }) =>
-      ["students", "payments", "commissions", "payroll", "expenses", "finance", "reports"].includes(module),
+      ["students", "payments", "commissions", "expenses", "finance"].includes(module),
     );
     return (
       <div className="space-y-6">
@@ -345,7 +345,7 @@ export default function OctalDashboardClient({
               <Badge className="mb-3 border border-white/20 bg-white/10 text-white hover:bg-white/10">PRO · Admissions & Accounts</Badge>
               <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">Welcome, {userName}</h1>
               <p className="mt-2 max-w-xl text-sm text-sky-100">
-                Your daily workspace for student admissions, collections, accounts, and financial operations.
+                Your daily workspace for student admissions, collections, expenses, and your assigned cash drawer.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -360,8 +360,8 @@ export default function OctalDashboardClient({
           {[
             { label: "Active students", value: stats.activeStudentsCount.toLocaleString(), note: "Currently enrolled", icon: Users, color: "text-indigo-600 dark:text-indigo-400" },
             { label: "Student collections", value: `৳${stats.totalStudentCollections.toLocaleString()}`, note: "Confirmed payments", icon: Receipt, color: "text-emerald-600 dark:text-emerald-400" },
-            { label: "Outstanding dues", value: `৳${stats.totalStudentDues.toLocaleString()}`, note: "Remaining student balances", icon: AlertTriangle, color: "text-amber-600 dark:text-amber-400" },
-            { label: "Available cash", value: `৳${stats.closingCashBalance.toLocaleString()}`, note: "Cash, bank and MFS", icon: Building, color: "text-sky-600 dark:text-sky-400" },
+            { label: "Drawer expenses", value: `৳${stats.totalOtherExpenses.toLocaleString()}`, note: "Expenses paid from your drawer", icon: AlertTriangle, color: "text-amber-600 dark:text-amber-400" },
+            { label: "Assigned drawer", value: `৳${stats.closingCashBalance.toLocaleString()}`, note: "Current cash balance", icon: Building, color: "text-sky-600 dark:text-sky-400" },
           ].map(({ label, value, note, icon: Icon, color }) => (
             <div key={label} className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-sm">
               <div className="flex items-center justify-between gap-2"><span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-400">{label}</span><Icon className={`h-4 w-4 ${color}`} /></div>

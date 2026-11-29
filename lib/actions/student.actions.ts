@@ -433,6 +433,12 @@ export async function admitStudent(data: {
   if (isFreeBatch && (data.discountRequestId || Number(data.initialPaymentAmount || 0) > 0)) {
     throw new Error("Free batch admissions do not use discounts or payments.");
   }
+  const admissionPaymentAccount = actor.role === "pro" && Number(data.initialPaymentAmount || 0) > 0
+    ? actor.assignedCashDrawerId ? await Account.findOne({ _id: actor.assignedCashDrawerId, type: "Cash", isActive: true }) : null
+    : null;
+  if (actor.role === "pro" && Number(data.initialPaymentAmount || 0) > 0 && !admissionPaymentAccount) {
+    throw new Error("No active assigned cash drawer is available for this admission payment.");
+  }
 
   const isInstructorAdmission = actor.role === "instructor";
   if (isInstructorAdmission) {
@@ -564,6 +570,12 @@ export async function admitStudent(data: {
     throw new Error("Select a valid payment method for the admission payment.");
   }
   if (initialPaymentAmount > 0 && !data.initialPaymentMethod) throw new Error("Select a payment method for the admission payment.");
+  const paymentAccount = initialPaymentAmount > 0
+    ? actor.role === "pro"
+      ? admissionPaymentAccount
+      : await Account.findOne({ isDefault: true, isActive: true }) || await Account.findOne({ isActive: true })
+    : null;
+  if (initialPaymentAmount > 0 && actor.role === "pro" && !paymentAccount) throw new Error("No active assigned cash drawer is available for this admission payment.");
   const totalCollectedAmount = initialPaymentAmount;
   const remainingDue = Math.max(0, finalPayableAmount - initialPaymentAmount);
 
@@ -607,17 +619,16 @@ export async function admitStudent(data: {
       collectedBy: { email: actor.email, name: actor.name || "", userId: actor._id },
       notes: "Admission-time payment",
     });
-    const account = await Account.findOne({ isDefault: true, isActive: true }) || await Account.findOne({ isActive: true });
-    if (account) {
-      account.currentBalance += initialPaymentAmount;
-      await account.save();
+    if (paymentAccount) {
+      paymentAccount.currentBalance += initialPaymentAmount;
+      await paymentAccount.save();
       const ledgerCounter = await Counter.findByIdAndUpdate("octal_ledger_no", { $inc: { seq: 1 } }, { new: true, upsert: true });
       await Ledger.create({
         entryNo: `LED-${formatSL(ledgerCounter.seq, 6)}`,
-        account: account._id,
+        account: paymentAccount._id,
         type: "CREDIT",
         amount: initialPaymentAmount,
-        balanceAfter: account.currentBalance,
+        balanceAfter: paymentAccount.currentBalance,
         sourceModule: "payments",
         sourceReferenceId: receiptNo,
         description: `Student payment ${receiptNo} from ${studentDoc.fullName} for ${batch.batchName} (${data.initialPaymentMethod})`,

@@ -21,6 +21,7 @@ export default async function AccountsPage() {
         initialAccounts={accounts}
         initialLedgerEntries={ledgerEntries}
         canManageAccounts={canManageAccounts}
+        isPro={profile?.role === "pro"}
       />
     </div>
   );

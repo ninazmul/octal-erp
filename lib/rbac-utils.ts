@@ -75,11 +75,11 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<AdminRole, ModulePermissions> = {
     students: "write",
     payments: "write",
     commissions: "write",
-    staff: "read",
-    payroll: "write",
+    staff: "none",
+    payroll: "none",
     expenses: "write",
-    finance: "write",
-    reports: "write",
+    finance: "read",
+    reports: "none",
     admins: "none",
     activity_logs: "read",
     settings: "read",
@@ -275,14 +275,14 @@ export const DEFAULT_GRANULAR_PERMISSIONS: Record<
     payment_verify: true,
     commission_configure: true,
     commission_settle: true,
-    staff_manage: true,
-    payroll_generate: true,
-    payroll_disburse: true,
-    payroll_view_confidential: true,
+    staff_manage: false,
+    payroll_generate: false,
+    payroll_disburse: false,
+    payroll_view_confidential: false,
     expense_record: true,
     expense_approve: true,
-    account_manage: true,
-    report_view: true,
+    account_manage: false,
+    report_view: false,
     user_manage: false,
     setting_manage: false,
   },
@@ -585,6 +585,13 @@ export function resolveEffectivePermissions(
     }
   }
 
+  if (role === "pro") {
+    base.staff = "none";
+    base.payroll = "none";
+    base.reports = "none";
+    base.finance = "read";
+  }
+
   // Staff administration is reserved for Super Admins.
   base.admins = "none";
 
@@ -626,6 +633,14 @@ export function resolveEffectiveGranularPermissions(
 
   // Role and permission administration can never be delegated.
   base.user_manage = false;
+  if (role === "pro") {
+    base.staff_manage = false;
+    base.payroll_generate = false;
+    base.payroll_disburse = false;
+    base.payroll_view_confidential = false;
+    base.account_manage = false;
+    base.report_view = false;
+  }
 
   return base;
 }

@@ -1,6 +1,7 @@
 "use server";
 
 import Admin from "@/lib/database/models/admin.model";
+import Account from "@/lib/database/models/account.model";
 import { connectToDatabase } from "@/lib/database";
 import {
   getCurrentAdminProfile,
@@ -40,6 +41,7 @@ export const getAllAdmins = async (): Promise<{ success: boolean; admins: IAdmin
         email: a.email,
         name: a.name || "",
         role,
+        assignedCashDrawerId: a.assignedCashDrawerId ? String(a.assignedCashDrawerId) : undefined,
         permissions: resolveEffectivePermissions(role, a.permissions),
         granularPermissions: resolveEffectiveGranularPermissions(role, a.granularPermissions),
         isActive: a.isActive !== false,
@@ -61,6 +63,7 @@ export const addAdmin = async (data: {
   role?: AdminRole;
   permissions?: Partial<ModulePermissions>;
   granularPermissions?: GranularPermissions;
+  assignedCashDrawerId?: string;
 }) => {
   try {
     const actor = await requireSuperAdmin();
@@ -74,11 +77,13 @@ export const addAdmin = async (data: {
     if (!["super_admin", "instructor", "pro", "custom"].includes(role)) {
       throw new Error("Choose one of the supported administrator roles.");
     }
+    const assignedCashDrawerId = await validateCashDrawerAssignment(role, data.assignedCashDrawerId);
 
     const newAdmin = await Admin.create({
       email: normalizedEmail,
       name: data.name?.trim() || "",
       role,
+      assignedCashDrawerId,
       permissions: role === "custom" ? data.permissions || {} : {},
       granularPermissions: role === "custom" ? data.granularPermissions || {} : {},
       isActive: true,
@@ -108,6 +113,7 @@ export const updateAdminRoleAndPermissions = async (
     role: AdminRole;
     permissions?: Partial<ModulePermissions>;
     granularPermissions?: GranularPermissions;
+    assignedCashDrawerId?: string;
     isActive?: boolean;
   }
 ) => {
@@ -120,6 +126,7 @@ export const updateAdminRoleAndPermissions = async (
     if (!["super_admin", "instructor", "pro", "custom"].includes(data.role)) {
       throw new Error("Choose one of the supported administrator roles.");
     }
+    const assignedCashDrawerId = await validateCashDrawerAssignment(data.role, data.assignedCashDrawerId);
 
     // Safeguard: Check if demoting the last super admin
     if (targetAdmin.role === "super_admin" && data.role !== "super_admin") {
@@ -131,6 +138,7 @@ export const updateAdminRoleAndPermissions = async (
 
     if (data.name !== undefined) targetAdmin.name = data.name.trim();
     targetAdmin.role = data.role;
+    targetAdmin.assignedCashDrawerId = assignedCashDrawerId || undefined;
     if (data.role !== "custom") {
       targetAdmin.permissions = {};
       targetAdmin.granularPermissions = {};
@@ -158,6 +166,15 @@ export const updateAdminRoleAndPermissions = async (
     throw error;
   }
 };
+
+async function validateCashDrawerAssignment(role: AdminRole, accountId?: string) {
+  if (role !== "pro") return null;
+  if (!accountId) throw new Error("Assign a cash drawer to every PRO account.");
+  if (!/^[a-f\d]{24}$/i.test(accountId)) throw new Error("Select a valid cash drawer for this PRO account.");
+  const account = await Account.findOne({ _id: accountId, type: "Cash", isActive: true }).select("_id").lean();
+  if (!account) throw new Error("The assigned cash drawer must be active and have Cash type.");
+  return String(account._id);
+}
 
 export const removeAdmin = async (adminId: string) => {
   try {
