@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { CreditCard } from "lucide-react";
 import toast from "react-hot-toast";
+import { PRO_EXPENSE_CATEGORIES } from "@/lib/constants";
 
 interface CreateExpenseDialogProps {
   open: boolean;
@@ -22,6 +23,7 @@ interface CreateExpenseDialogProps {
   accounts: IAccount[];
   expense?: IExpense | null;
   onSuccess: (exp: IExpense) => void;
+  isPro?: boolean;
 }
 
 const EXPENSE_CATEGORIES: ExpenseCategory[] = [
@@ -44,8 +46,9 @@ export default function CreateExpenseDialog({
   accounts,
   expense = null,
   onSuccess,
+  isPro = false,
 }: CreateExpenseDialogProps) {
-  const [category, setCategory] = useState<ExpenseCategory>("Rent");
+  const [category, setCategory] = useState<ExpenseCategory>(isPro ? PRO_EXPENSE_CATEGORIES[0] : "Rent");
   const [title, setTitle] = useState("");
   const [amount, setAmount] = useState<number>(0);
   const [recipientName, setRecipientName] = useState("");
@@ -64,7 +67,7 @@ export default function CreateExpenseDialog({
   useEffect(() => {
     if (!open) return;
     if (!expense) {
-      setCategory("Rent");
+      setCategory(isPro ? PRO_EXPENSE_CATEGORIES[0] : "Rent");
       setTitle("");
       setAmount(0);
       setRecipientName("");
@@ -82,7 +85,7 @@ export default function CreateExpenseDialog({
     setDueDate(expense.dueDate ? new Date(expense.dueDate).toISOString().slice(0, 10) : "");
     setDescription(expense.description || "");
     setIsPaidImmediately(false);
-  }, [open, expense]);
+  }, [open, expense, isPro]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -151,7 +154,7 @@ export default function CreateExpenseDialog({
                 aria-label="Expense Category"
                 className="w-full h-10 px-3 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               >
-                {EXPENSE_CATEGORIES.map((cat) => (
+                {(isPro ? PRO_EXPENSE_CATEGORIES : EXPENSE_CATEGORIES).map((cat) => (
                   <option key={cat} value={cat}>
                     {cat}
                   </option>

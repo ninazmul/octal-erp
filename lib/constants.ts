@@ -49,6 +49,8 @@ export const EXPENSE_CATEGORIES = [
   "Miscellaneous",
 ] as const;
 
+export const PRO_EXPENSE_CATEGORIES = ["Accessories", "Hospitality"] as const;
+
 export const ACCOUNT_TYPES = [
   "Cash Drawer",
   "Bank Account",

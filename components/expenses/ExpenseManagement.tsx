@@ -26,6 +26,7 @@ import {
 import toast from "react-hot-toast";
 import { usePermissions } from "@/components/providers/PermissionContext";
 import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
+import { PRO_EXPENSE_CATEGORIES } from "@/lib/constants";
 
 interface ExpenseManagementProps {
   initialExpenses: IExpense[];
@@ -50,7 +51,8 @@ export default function ExpenseManagement({
   const [editingExpense, setEditingExpense] = useState<IExpense | null>(null);
   const [cancelTarget, setCancelTarget] = useState<IExpense | null>(null);
   const [busy, setBusy] = useState(false);
-  const { canWrite } = usePermissions();
+  const { canWrite, role } = usePermissions();
+  const isPro = role === "pro";
 
   // Pay modal
   const [isPayOpen, setIsPayOpen] = useState(false);
@@ -224,6 +226,7 @@ export default function ExpenseManagement({
           <option value="Software & Subscriptions">Software</option>
           <option value="Salaries & Payroll">Salaries</option>
           <option value="Other Operating Costs">Other</option>
+          {PRO_EXPENSE_CATEGORIES.map((category) => <option key={category} value={category}>{category}</option>)}
         </select>
 
         <select
@@ -322,7 +325,7 @@ export default function ExpenseManagement({
 
                   <td className="py-3 px-4 text-right">
                     <div className="flex items-center justify-end gap-1">
-                    {canWrite("expenses") && exp.paidAmount === 0 && exp.status !== "Cancelled" && (
+                    {canWrite("expenses") && exp.paidAmount === 0 && exp.status !== "Cancelled" && (!isPro || PRO_EXPENSE_CATEGORIES.includes(exp.category as typeof PRO_EXPENSE_CATEGORIES[number])) && (
                       <>
                         <Button size="sm" variant="outline" onClick={() => { setEditingExpense(exp); setIsCreateOpen(true); }} className="h-8 px-2 text-[11px] gap-1">
                           <Edit2 className="w-3 h-3" /> Edit
@@ -379,6 +382,7 @@ export default function ExpenseManagement({
         }}
         accounts={accounts}
         expense={editingExpense}
+        isPro={isPro}
         onSuccess={(saved) => setExpenses((previous) => {
           const exists = previous.some((expense) => expense._id === saved._id);
           return exists ? previous.map((expense) => expense._id === saved._id ? saved : expense) : [saved, ...previous];

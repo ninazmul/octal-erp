@@ -12,6 +12,7 @@ import {
 } from "@/lib/auth-guard";
 import mongoose from "mongoose";
 import { revalidatePath } from "next/cache";
+import { PRO_EXPENSE_CATEGORIES } from "@/lib/constants";
 
 async function getNextExpenseNo(): Promise<string> {
   const counter = await Counter.findByIdAndUpdate(
@@ -121,6 +122,10 @@ export async function createExpense(data: {
 }) {
   const actor = await requirePermission("expenses", "write");
   await connectToDatabase();
+
+  if (actor.role === "pro" && !PRO_EXPENSE_CATEGORIES.includes(data.category as typeof PRO_EXPENSE_CATEGORIES[number])) {
+    throw new Error("PRO accounts can only record Accessories or Hospitality expenses.");
+  }
 
   const amount = Number(data.amount);
   if (!amount || amount <= 0) {
@@ -249,6 +254,10 @@ export async function updateExpense(
 ) {
   const actor = await requirePermission("expenses", "write");
   await connectToDatabase();
+
+  if (actor.role === "pro" && !PRO_EXPENSE_CATEGORIES.includes(data.category as typeof PRO_EXPENSE_CATEGORIES[number])) {
+    throw new Error("PRO accounts can only use the Accessories or Hospitality categories.");
+  }
 
   const expense = await Expense.findById(expenseId);
   if (!expense) throw new Error("Expense not found.");

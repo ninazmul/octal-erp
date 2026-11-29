@@ -537,6 +537,8 @@ export type ExpenseCategory =
   | "Software & Subscriptions"
   | "Transport"
   | "Maintenance"
+  | "Accessories"
+  | "Hospitality"
   | "Other Operating Costs";
 
 export type ExpenseStatus =

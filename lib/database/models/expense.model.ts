@@ -68,6 +68,8 @@ const ExpenseSchema: Schema = new Schema(
         "Software & Subscriptions",
         "Transport",
         "Maintenance",
+        "Accessories",
+        "Hospitality",
         "Other Operating Costs",
       ],
       default: "Other Operating Costs",
