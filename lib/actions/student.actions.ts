@@ -30,11 +30,40 @@ async function getNextStudentId(courseCode: string, admissionDate = new Date()):
   const normalizedCourseCode = courseCode.trim().toUpperCase();
   if (!normalizedCourseCode) throw new Error("A valid course code is required to generate the student ID.");
   const year = String(admissionDate.getFullYear()).slice(-2);
-  const counter = await Counter.findByIdAndUpdate(
-    `octal_student_id_${normalizedCourseCode}_${year}`,
-    { $inc: { seq: 1 } },
-    { new: true, upsert: true }
-  );
+  const counterId = "octal_student_id_global";
+  const existingCounter = await Counter.findById(counterId).select("_id").lean();
+  let initialSequence = 0;
+
+  if (!existingCounter) {
+    const existingStudents = await Student.find({ studentId: /-\d{2}\d{4,}$/ })
+      .select("studentId")
+      .lean();
+    initialSequence = existingStudents.reduce((maximum, student) => {
+      const match = student.studentId.match(/-\d{2}(\d{4,})$/);
+      return match ? Math.max(maximum, Number(match[1])) : maximum;
+    }, 0);
+  }
+
+  const incrementSequence = [{
+    $set: { seq: { $add: [{ $ifNull: ["$seq", initialSequence] }, 1] } },
+  }];
+  let counter;
+  try {
+    counter = await Counter.findOneAndUpdate(
+      { _id: counterId },
+      incrementSequence,
+      { new: true, upsert: !existingCounter }
+    );
+  } catch (error) {
+    // If two first admissions race to initialize the shared counter, retry against the winner.
+    if (existingCounter || (error as { code?: number }).code !== 11000) throw error;
+    counter = await Counter.findOneAndUpdate(
+      { _id: counterId },
+      incrementSequence,
+      { new: true }
+    );
+  }
+  if (!counter) throw new Error("Unable to allocate the next student ID. Please try again.");
   return `${normalizedCourseCode}-${year}${formatSL(counter.seq, 4)}`;
 }
 
